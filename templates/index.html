@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Literature Synthesis Tool</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --navy: #1B3A5C;
+    --navy-light: #2A5080;
+    --blue: #185FA5;
+    --blue-light: #E6F1FB;
+    --teal: #0F6E56;
+    --teal-light: #E1F5EE;
+    --amber: #854F0B;
+    --amber-light: #FAEEDA;
+    --red: #A32D2D;
+    --red-light: #FCEBEB;
+    --gray: #F8F9FA;
+    --border: #E2E8F0;
+    --text: #1A1A2E;
+    --muted: #64748B;
+    --white: #FFFFFF;
+  }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #F0F4F8; color: var(--text); min-height: 100vh; }
+
+  /* NAV */
+  nav { background: var(--navy); padding: 0 2rem; height: 56px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 8px rgba(0,0,0,0.15); }
+  .nav-brand { display: flex; align-items: center; gap: 10px; }
+  .nav-logo { width: 28px; height: 28px; background: var(--teal-light); border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 700; color: var(--teal); }
+  .nav-title { font-size: 15px; font-weight: 600; color: white; letter-spacing: 0.01em; }
+  .nav-badge { background: rgba(255,255,255,0.15); color: white; font-size: 11px; padding: 2px 8px; border-radius: 20px; font-weight: 500; }
+  .nav-right { font-size: 12px; color: rgba(255,255,255,0.6); }
+
+  /* LAYOUT */
+  .container { max-width: 1100px; margin: 0 auto; padding: 2rem 1.5rem; }
+  .page-header { margin-bottom: 1.5rem; }
+  .page-header h1 { font-size: 22px; font-weight: 600; color: var(--navy); margin-bottom: 4px; }
+  .page-header p { font-size: 14px; color: var(--muted); }
+
+  .main-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; align-items: start; }
+  @media (max-width: 768px) { .main-grid { grid-template-columns: 1fr; } }
+
+  /* CARDS */
+  .card { background: var(--white); border-radius: 12px; border: 1px solid var(--border); overflow: hidden; }
+  .card-header { padding: 1rem 1.25rem; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+  .card-header h2 { font-size: 14px; font-weight: 600; color: var(--navy); display: flex; align-items: center; gap: 6px; }
+  .card-header h2 span { font-size: 16px; }
+  .card-body { padding: 1.25rem; }
+
+  /* SOURCES */
+  .source-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 1rem; }
+  .source-tab { padding: 5px 12px; border-radius: 20px; font-size: 12px; font-weight: 500; cursor: pointer; border: 1px solid var(--border); background: var(--gray); color: var(--muted); transition: all 0.15s; }
+  .source-tab.active { background: var(--blue-light); border-color: var(--blue); color: var(--blue); }
+  .source-panel { display: none; }
+  .source-panel.active { display: block; }
+  .source-title-input { width: 100%; border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; font-size: 13px; color: var(--text); margin-bottom: 8px; outline: none; }
+  .source-title-input:focus { border-color: var(--blue); }
+  textarea { width: 100%; border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; font-size: 13px; color: var(--text); resize: vertical; min-height: 160px; line-height: 1.6; font-family: inherit; outline: none; }
+  textarea:focus { border-color: var(--blue); }
+  textarea::placeholder { color: #AAB4C0; }
+  .char-count { font-size: 11px; color: var(--muted); text-align: right; margin-top: 4px; }
+
+  .btn-row { display: flex; gap: 8px; margin-top: 1rem; }
+  .btn { padding: 9px 18px; border-radius: 8px; font-size: 13px; font-weight: 500; cursor: pointer; border: 1px solid var(--border); background: var(--white); color: var(--muted); transition: all 0.15s; }
+  .btn:hover { background: var(--gray); }
+  .btn-primary { background: var(--navy); color: white; border-color: var(--navy); flex: 1; font-size: 14px; }
+  .btn-primary:hover { background: var(--navy-light); }
+  .btn-primary:disabled { background: #94A3B8; border-color: #94A3B8; cursor: not-allowed; }
+  .btn-demo { background: var(--teal-light); color: var(--teal); border-color: #9FE1CB; }
+  .btn-demo:hover { background: #C8EFE3; }
+
+  /* LOADING */
+  .loading { display: none; align-items: center; gap: 10px; padding: 1.5rem; background: var(--blue-light); border-radius: 8px; margin-top: 1rem; }
+  .loading.show { display: flex; }
+  .spinner { width: 18px; height: 18px; border: 2px solid #B5D4F4; border-top-color: var(--blue); border-radius: 50%; animation: spin 0.8s linear infinite; flex-shrink: 0; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loading-text { font-size: 13px; color: var(--blue); font-weight: 500; }
+
+  /* OUTPUT */
+  .output-area { display: none; }
+  .output-area.show { display: block; }
+
+  .report-header { background: var(--navy); color: white; padding: 1.25rem; border-radius: 12px 12px 0 0; }
+  .report-header h3 { font-size: 16px; font-weight: 600; margin-bottom: 8px; }
+  .report-meta { display: flex; gap: 12px; flex-wrap: wrap; }
+  .meta-pill { padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 500; background: rgba(255,255,255,0.15); color: white; }
+  .meta-pill.risk-high { background: #F7C1C1; color: #791F1F; }
+  .meta-pill.risk-moderate { background: #FAC775; color: #633806; }
+  .meta-pill.risk-low { background: #C0DD97; color: #3B6D11; }
+  .meta-pill.conv { background: var(--teal-light); color: var(--teal); }
+  .meta-pill.div { background: var(--red-light); color: var(--red); }
+  .meta-pill.mixed { background: var(--amber-light); color: var(--amber); }
+
+  .synthesis-body { background: white; border: 1px solid var(--border); border-top: none; border-radius: 0 0 12px 12px; overflow: hidden; }
+  .synthesis-section { padding: 1rem 1.25rem; border-bottom: 1px solid var(--border); }
+  .synthesis-section:last-child { border-bottom: none; }
+  .section-label { font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.07em; margin-bottom: 8px; display: flex; align-items: center; gap: 6px; }
+  .section-label .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--blue); }
+  .synthesis-text { font-size: 13px; color: var(--text); line-height: 1.7; }
+  .bullet-list { list-style: none; padding: 0; }
+  .bullet-list li { font-size: 13px; color: var(--text); padding: 4px 0; padding-left: 16px; position: relative; line-height: 1.6; border-bottom: 1px solid #F1F5F9; }
+  .bullet-list li:last-child { border-bottom: none; }
+  .bullet-list li::before { content: "▪"; position: absolute; left: 0; color: var(--blue); font-size: 10px; top: 6px; }
+  .source-tag { display: inline-block; background: var(--blue-light); color: var(--blue); font-size: 10px; font-weight: 600; padding: 1px 5px; border-radius: 3px; margin-left: 4px; }
+
+  .reg-box { background: #F0F7F4; border-left: 3px solid var(--teal); padding: 10px 14px; border-radius: 0 6px 6px 0; font-size: 13px; color: var(--text); line-height: 1.7; }
+  .agree-box { background: var(--gray); border-radius: 6px; padding: 8px 12px; font-size: 12px; color: var(--muted); margin-top: 8px; }
+
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 0; }
+  .two-col .synthesis-section { border-right: 1px solid var(--border); }
+  .two-col .synthesis-section:last-child { border-right: none; }
+  @media (max-width: 600px) { .two-col { grid-template-columns: 1fr; } }
+
+  .error-box { background: var(--red-light); border: 1px solid #F09595; border-radius: 8px; padding: 10px 14px; font-size: 13px; color: var(--red); margin-top: 1rem; display: none; }
+  .error-box.show { display: block; }
+
+  .add-source-btn { width: 100%; padding: 8px; border: 1px dashed var(--border); border-radius: 8px; background: none; color: var(--muted); font-size: 13px; cursor: pointer; margin-top: 8px; }
+  .add-source-btn:hover { background: var(--gray); border-color: #94A3B8; }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-brand">
+    <div class="nav-logo">LS</div>
+    <span class="nav-title">Literature Synthesis Tool</span>
+    <span class="nav-badge">AI-Powered</span>
+  </div>
+  <span class="nav-right">Built by Neel Kamal · Powered by Claude AI</span>
+</nav>
+
+<div class="container">
+  <div class="page-header">
+    <h1>Scientific Literature Synthesis</h1>
+    <p>Paste scientific abstracts to extract key findings, mechanisms, risk signals, and regulatory insights — with full source traceability.</p>
+  </div>
+
+  <div class="main-grid">
+
+    <!-- INPUT PANEL -->
+    <div>
+      <div class="card">
+        <div class="card-header">
+          <h2><span>📄</span> Input Sources</h2>
+          <span style="font-size:12px;color:var(--muted)" id="sourceCountLabel">2 sources</span>
+        </div>
+        <div class="card-body">
+          <div class="source-tabs" id="sourceTabs">
+            <div class="source-tab active" onclick="switchTab(0)">Source 1</div>
+            <div class="source-tab" onclick="switchTab(1)">Source 2</div>
+          </div>
+
+          <div id="sourcePanels">
+            <div class="source-panel active" id="panel-0">
+              <input class="source-title-input" placeholder="Paper title (optional)" id="title-0">
+              <textarea placeholder="Paste abstract or excerpt from paper 1 here..." id="abstract-0" oninput="updateCount(0)"></textarea>
+              <div class="char-count" id="count-0">0 characters</div>
+            </div>
+            <div class="source-panel" id="panel-1">
+              <input class="source-title-input" placeholder="Paper title (optional)" id="title-1">
+              <textarea placeholder="Paste abstract or excerpt from paper 2 here..." id="abstract-1" oninput="updateCount(1)"></textarea>
+              <div class="char-count" id="count-1">0 characters</div>
+            </div>
+          </div>
+
+          <button class="add-source-btn" onclick="addSource()" id="addSourceBtn">+ Add another source (up to 5)</button>
+
+          <div class="btn-row">
+            <button class="btn btn-demo" onclick="loadDemo()">Load demo papers</button>
+            <button class="btn btn-primary" onclick="synthesize()" id="synthBtn">Synthesize →</button>
+          </div>
+
+          <div class="loading" id="loading">
+            <div class="spinner"></div>
+            <span class="loading-text" id="loadingText">Analyzing sources with Claude AI...</span>
+          </div>
+          <div class="error-box" id="errorBox"></div>
+        </div>
+      </div>
+
+      <!-- HOW IT WORKS -->
+      <div class="card" style="margin-top:1rem">
+        <div class="card-header"><h2><span>⚙️</span> How it works</h2></div>
+        <div class="card-body" style="padding:1rem 1.25rem">
+          <div style="display:flex;flex-direction:column;gap:10px">
+            <div style="display:flex;gap:10px;align-items:flex-start">
+              <div style="min-width:22px;height:22px;background:var(--blue-light);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:var(--blue)">1</div>
+              <div><div style="font-size:13px;font-weight:500;color:var(--text)">Paste abstracts</div><div style="font-size:12px;color:var(--muted)">Copy-paste from any scientific paper or PubMed abstract</div></div>
+            </div>
+            <div style="display:flex;gap:10px;align-items:flex-start">
+              <div style="min-width:22px;height:22px;background:var(--blue-light);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:var(--blue)">2</div>
+              <div><div style="font-size:13px;font-weight:500;color:var(--text)">Claude AI analyzes</div><div style="font-size:12px;color:var(--muted)">Extracts findings, mechanisms, dose data, and risk signals with source traceability</div></div>
+            </div>
+            <div style="display:flex;gap:10px;align-items:flex-start">
+              <div style="min-width:22px;height:22px;background:var(--blue-light);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:var(--blue)">3</div>
+              <div><div style="font-size:13px;font-weight:500;color:var(--text)">Get structured report</div><div style="font-size:12px;color:var(--muted)">Regulatory-ready synthesis with full citation traceability [Source N]</div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- OUTPUT PANEL -->
+    <div id="outputCol">
+      <div class="card" style="border:1px dashed var(--border);background:var(--gray)" id="emptyState">
+        <div class="card-body" style="padding:3rem 1.25rem;text-align:center">
+          <div style="font-size:40px;margin-bottom:1rem">🔬</div>
+          <div style="font-size:14px;font-weight:500;color:var(--navy);margin-bottom:6px">Synthesis report will appear here</div>
+          <div style="font-size:13px;color:var(--muted)">Paste abstracts and click Synthesize to generate a structured regulatory report</div>
+        </div>
+      </div>
+
+      <div class="output-area" id="outputArea">
+        <div class="report-header" id="reportHeader">
+          <h3>Synthesis Report</h3>
+          <div class="report-meta" id="reportMeta"></div>
+        </div>
+        <div class="synthesis-body" id="synthesisBody"></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+let sourceCount = 2;
+let activeTab = 0;
+
+const demoData = {{ demo_papers | tojson }};
+
+function switchTab(i) {
+  document.querySelectorAll('.source-tab').forEach((t,idx) => t.classList.toggle('active', idx===i));
+  document.querySelectorAll('.source-panel').forEach((p,idx) => p.classList.toggle('active', idx===i));
+  activeTab = i;
+}
+
+function updateCount(i) {
+  const val = document.getElementById('abstract-'+i).value.length;
+  document.getElementById('count-'+i).textContent = val + ' characters';
+}
+
+function addSource() {
+  if (sourceCount >= 5) return;
+  const i = sourceCount;
+  sourceCount++;
+  const tabs = document.getElementById('sourceTabs');
+  const tab = document.createElement('div');
+  tab.className = 'source-tab';
+  tab.textContent = 'Source ' + sourceCount;
+  tab.onclick = () => switchTab(i);
+  tabs.appendChild(tab);
+  const panels = document.getElementById('sourcePanels');
+  const panel = document.createElement('div');
+  panel.className = 'source-panel';
+  panel.id = 'panel-' + i;
+  panel.innerHTML = `<input class="source-title-input" placeholder="Paper title (optional)" id="title-${i}"><textarea placeholder="Paste abstract or excerpt from paper ${sourceCount} here..." id="abstract-${i}" oninput="updateCount(${i})"></textarea><div class="char-count" id="count-${i}">0 characters</div>`;
+  panels.appendChild(panel);
+  document.getElementById('sourceCountLabel').textContent = sourceCount + ' sources';
+  if (sourceCount >= 5) document.getElementById('addSourceBtn').style.display = 'none';
+  switchTab(i);
+}
+
+function loadDemo() {
+  demoData.forEach((p, i) => {
+    if (i >= sourceCount) addSource();
+    document.getElementById('title-' + i).value = p.title;
+    document.getElementById('abstract-' + i).value = p.abstract;
+    updateCount(i);
+  });
+  switchTab(0);
+}
+
+function setLoading(on, msg) {
+  document.getElementById('loading').className = on ? 'loading show' : 'loading';
+  if (msg) document.getElementById('loadingText').textContent = msg;
+  document.getElementById('synthBtn').disabled = on;
+}
+
+function showError(msg) {
+  const b = document.getElementById('errorBox');
+  b.textContent = msg;
+  b.className = 'error-box show';
+}
+
+function clearError() { document.getElementById('errorBox').className = 'error-box'; }
+
+function highlightSources(text) {
+  return text.replace(/\[Source (\d+)\]/g, '<span class="source-tag">Source $1</span>');
+}
+
+function listHTML(arr) {
+  if (!arr || arr.length === 0) return '<ul class="bullet-list"><li>Not reported</li></ul>';
+  return '<ul class="bullet-list">' + arr.map(i => '<li>' + highlightSources(i) + '</li>').join('') + '</ul>';
+}
+
+async function synthesize() {
+  clearError();
+  const papers = [];
+  for (let i = 0; i < sourceCount; i++) {
+    const abs = document.getElementById('abstract-' + i)?.value.trim();
+    if (abs) papers.push({ title: document.getElementById('title-' + i)?.value.trim() || ('Source ' + (i+1)), abstract: abs });
+  }
+  if (papers.length === 0) { showError('Please paste at least one abstract before synthesizing.'); return; }
+
+  setLoading(true, 'Sending to Claude AI...');
+  document.getElementById('emptyState').style.display = 'none';
+  document.getElementById('outputArea').className = 'output-area';
+
+  const msgs = ['Analyzing sources with Claude AI...', 'Extracting mechanisms and risk signals...', 'Building traceable synthesis report...'];
+  let mi = 0;
+  const interval = setInterval(() => { mi = (mi+1)%msgs.length; document.getElementById('loadingText').textContent = msgs[mi]; }, 2500);
+
+  try {
+    const res = await fetch('/synthesize', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({papers}) });
+    const data = await res.json();
+    clearInterval(interval);
+    setLoading(false);
+    if (data.error) { showError(data.error); document.getElementById('emptyState').style.display = 'block'; return; }
+    renderReport(data, papers);
+  } catch(e) {
+    clearInterval(interval);
+    setLoading(false);
+    showError('Network error. Make sure the server is running.');
+    document.getElementById('emptyState').style.display = 'block';
+  }
+}
+
+function renderReport(r, papers) {
+  const riskClass = {'high':'risk-high','moderate':'risk-moderate','low':'risk-low'}[r.risk_level] || '';
+  const agreeClass = {'converging':'conv','diverging':'div','mixed':'mixed'}[r.source_agreement] || '';
+
+  document.getElementById('reportMeta').innerHTML = `
+    <span class="meta-pill">${papers.length} source${papers.length>1?'s':''} analyzed</span>
+    ${r.risk_level ? `<span class="meta-pill ${riskClass}">Risk: ${r.risk_level}</span>` : ''}
+    ${r.source_agreement ? `<span class="meta-pill ${agreeClass}">${r.source_agreement}</span>` : ''}
+  `;
+
+  document.getElementById('synthesisBody').innerHTML = `
+    <div class="synthesis-section">
+      <div class="section-label"><span class="dot"></span>Overall Synthesis</div>
+      <div class="synthesis-text">${highlightSources(r.overall_synthesis || 'Not generated.')}</div>
+      ${r.source_agreement_note ? `<div class="agree-box">${r.source_agreement_note}</div>` : ''}
+    </div>
+    <div class="synthesis-section">
+      <div class="section-label"><span class="dot"></span>Key Findings</div>
+      ${listHTML(r.key_findings)}
+    </div>
+    <div class="two-col">
+      <div class="synthesis-section">
+        <div class="section-label"><span class="dot"></span>Mechanisms</div>
+        ${listHTML(r.mechanisms)}
+      </div>
+      <div class="synthesis-section">
+        <div class="section-label"><span class="dot"></span>Risk Signals</div>
+        ${listHTML(r.risk_signals)}
+      </div>
+    </div>
+    <div class="synthesis-section">
+      <div class="section-label"><span class="dot"></span>Exposure / Dose Data</div>
+      ${listHTML(r.exposure_dose_data)}
+    </div>
+    <div class="synthesis-section">
+      <div class="section-label"><span class="dot"></span>Gaps & Uncertainties</div>
+      ${listHTML(r.gaps_and_uncertainties)}
+    </div>
+    <div class="synthesis-section">
+      <div class="section-label"><span class="dot"></span>Regulatory Relevance</div>
+      <div class="reg-box">${highlightSources(r.regulatory_relevance || 'Not assessed.')}</div>
+    </div>
+  `;
+
+  document.getElementById('outputArea').className = 'output-area show';
+}
+</script>
+</body>
+</html>
